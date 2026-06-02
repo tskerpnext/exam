@@ -1,0 +1,40 @@
+{
+    "exam_name": "2026年模擬考試",
+    "exam_code": "202601",
+    "max_file_size_mb": 10,
+    "answer_path": "",
+    "setup_password": "your_setup_password",
+    "grader_password": "your_grader_password",
+    "grader_ids": [
+        "A0001"
+    ],
+    "questions": [
+        {
+            "no": 1,
+            "title": "題目標題",
+            "description": "請依題目要求完成後上傳檔案。",
+            "subs": [
+                {
+                    "no": 1,
+                    "title": "子題標題",
+                    "type": "file",
+                    "description": "請上傳截圖（jpg/png）",
+                    "accept": ".jpg,.png,.gif,.bmp"
+                }
+            ]
+        },
+        {
+            "no": 2,
+            "title": "文字作答題",
+            "description": "請在下方文字框中輸入答案。",
+            "subs": [
+                {
+                    "no": 1,
+                    "title": "子題標題",
+                    "type": "text",
+                    "description": "請在下方文字框中存入答案"
+                }
+            ]
+        }
+    ]
+}
