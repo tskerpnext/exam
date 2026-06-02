@@ -1,0 +1,3 @@
+# Deny direct HTTP access to all files in this directory.
+# Answers are served only through download.php, which enforces session auth.
+Require all denied

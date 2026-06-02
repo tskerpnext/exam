@@ -13,6 +13,15 @@ $readonly      = !empty($grades['readonly']);
 $totalScore    = calc_total_score($grades);
 $lockedByName  = $grades['locked_by_name'] ?? '';
 
+// 計時器設定
+$examStart   = $config['exam_start'] ?? '';
+$examEnd     = $config['exam_end']   ?? '';
+$timerEndTs  = ($examEnd   !== '') ? strtotime($examEnd)   : null;
+$timerStartTs= ($examStart !== '') ? strtotime($examStart) : null;
+$nowTs       = time();
+$examNotStarted = $timerStartTs && $nowTs < $timerStartTs;
+$examExpired    = $timerEndTs   && $nowTs > $timerEndTs;
+
 // 計算總進度
 $total = $answered = 0;
 foreach ($config['questions'] as $q) {
@@ -105,10 +114,26 @@ $pct = $total > 0 ? round($answered / $total * 100) : 0;
         <?php endif; ?>
     </div>
     <div class="d-flex align-items-center gap-3">
+        <?php if ($timerEndTs && !$readonly): ?>
+        <span id="exam-timer" class="badge fs-6 px-3 py-2 bg-light text-dark border fw-bold" title="考試剩餘時間">
+            <i class="bi bi-stopwatch me-1"></i><span id="timer-display">--:--</span>
+        </span>
+        <?php endif; ?>
         <span class="small opacity-75"><i class="bi bi-person-badge"></i> <?= htmlspecialchars($id) ?> <?= htmlspecialchars($name) ?></span>
         <a href="logout.php" class="btn btn-sm btn-outline-light">離開</a>
     </div>
 </div>
+
+<?php if ($examNotStarted): ?>
+<div class="alert alert-warning text-center m-3 fw-semibold">
+    <i class="bi bi-clock me-1"></i>考試尚未開始，開始時間：<?= htmlspecialchars($examStart) ?>
+</div>
+<?php endif; ?>
+<?php if ($examExpired && !$readonly): ?>
+<div class="alert alert-danger text-center m-3 fw-semibold" id="exam-expired-banner">
+    <i class="bi bi-x-octagon-fill me-1"></i>考試時間已截止（<?= htmlspecialchars($examEnd) ?>），無法繼續作答。
+</div>
+<?php endif; ?>
 
 <div class="container py-4">
 
@@ -341,6 +366,45 @@ $pct = $total > 0 ? round($answered / $total * 100) : 0;
 <script>
 let answeredCount = <?= $answered ?>;
 const totalCount  = <?= $total ?>;
+
+// 考試計時器
+<?php if ($timerEndTs && !$readonly): ?>
+(function() {
+    const endTs = <?= $timerEndTs ?> * 1000;
+    const display = document.getElementById('timer-display');
+    const timerBadge = document.getElementById('exam-timer');
+
+    function tick() {
+        const remaining = Math.floor((endTs - Date.now()) / 1000);
+        if (remaining <= 0) {
+            display.textContent = '00:00';
+            timerBadge.classList.replace('bg-light', 'bg-danger');
+            timerBadge.classList.replace('text-dark', 'text-white');
+            // 停用所有作答元素
+            document.querySelectorAll('textarea, input[type="file"], button').forEach(el => el.disabled = true);
+            const banner = document.getElementById('exam-expired-banner');
+            if (!banner) {
+                const div = document.createElement('div');
+                div.className = 'alert alert-danger text-center m-3 fw-semibold';
+                div.innerHTML = '<i class="bi bi-x-octagon-fill me-1"></i>考試時間已截止，無法繼續作答。';
+                document.querySelector('.container').prepend(div);
+            }
+            return;
+        }
+        const h = Math.floor(remaining / 3600);
+        const m = Math.floor((remaining % 3600) / 60);
+        const s = remaining % 60;
+        const pad = n => String(n).padStart(2, '0');
+        display.textContent = h > 0 ? `${pad(h)}:${pad(m)}:${pad(s)}` : `${pad(m)}:${pad(s)}`;
+        // 剩餘 5 分鐘變橘色警示
+        if (remaining <= 300) {
+            timerBadge.classList.replace('bg-light', 'bg-warning');
+        }
+        setTimeout(tick, 1000);
+    }
+    tick();
+})();
+<?php endif; ?>
 
 // 每 2 分鐘送一次心跳，讓伺服器記錄考生仍在線上
 setInterval(() => {

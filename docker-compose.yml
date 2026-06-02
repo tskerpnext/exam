@@ -1,0 +1,19 @@
+services:
+  web:
+    image: php:8.3-apache
+    ports:
+      - "8080:80"
+    volumes:
+      - .:/var/www/html
+    environment:
+      - PHP_UPLOAD_MAX_FILESIZE=20M
+      - PHP_POST_MAX_SIZE=22M
+    command: >
+      bash -c "
+        echo 'upload_max_filesize=20M' >> /usr/local/etc/php/conf.d/uploads.ini &&
+        echo 'post_max_size=22M'       >> /usr/local/etc/php/conf.d/uploads.ini &&
+        echo 'session.gc_maxlifetime=7200' >> /usr/local/etc/php/conf.d/uploads.ini &&
+        a2enmod rewrite &&
+        apache2-foreground
+      "
+    working_dir: /var/www/html

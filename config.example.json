@@ -1,6 +1,8 @@
 {
     "exam_name": "2026年模擬考試",
     "exam_code": "202601",
+    "exam_start": "",
+    "exam_end": "",
     "max_file_size_mb": 10,
     "answer_path": "",
     "setup_password": "your_setup_password",

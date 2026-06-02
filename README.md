@@ -134,9 +134,65 @@ exam/
 ## Security Notes｜安全說明
 
 - `config.json` and `user.json` are excluded from version control via `.gitignore` — **never commit real employee data**.
-- The `answers/` directory contains personal data; keep it outside the web root or protect it with server-level access control when possible.
+- The `answers/` directory is protected by `.htaccess` (Apache) which denies all direct HTTP access. Files are served only through `download.php`, which enforces session auth.
 - Default passwords (`setup_password`, `grader_password`) must be changed before deployment.
 - This system is designed for **intranet / LAN** use. If exposing to the internet, add HTTPS and firewall rules.
+
+### Restrict admin pages by IP (Nginx)
+
+```nginx
+location ~ ^/(setup|grade)\.php$ {
+    allow 192.168.1.0/24;
+    deny  all;
+    fastcgi_pass unix:/run/php/php8.3-fpm.sock;
+    include fastcgi_params;
+    fastcgi_param SCRIPT_FILENAME $document_root$fastcgi_script_name;
+}
+```
+
+### Restrict admin pages by IP (Apache)
+
+```apache
+<FilesMatch "^(setup|grade)\.php$">
+    Require ip 192.168.1.0/24
+</FilesMatch>
+```
+
+---
+
+## Exam Timer｜考試計時
+
+Set `exam_start` and `exam_end` in `config.json` (format: `YYYY-MM-DD HH:MM:SS`) to enable the timer. When time expires, all answer inputs are automatically disabled in the browser.
+
+```json
+{
+  "exam_start": "2026-06-10 09:00:00",
+  "exam_end":   "2026-06-10 11:00:00"
+}
+```
+
+---
+
+## CSV Import｜批次匯入考生
+
+In `setup.php`, use the **匯入 CSV 考生名單** panel to upload a UTF-8 CSV and overwrite `user.json` in one step. Format:
+
+```
+員工編號,部門,姓名,生日八碼,Email
+A0001,SA,王小明,19900115,ming@example.com
+B0023,HR,李美玲,19851220,li@example.com
+```
+
+---
+
+## Docker Quick Start｜Docker 啟動
+
+```bash
+docker compose up
+# Open http://localhost:8080
+```
+
+Mounts the current directory as the web root. PHP upload limits are pre-configured to 20 MB.
 
 ---
 

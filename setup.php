@@ -53,6 +53,50 @@ if ($authed && isset($_POST['action']) && $_POST['action'] === 'update_users') {
     }
 }
 
+// 匯入 CSV 考生名單
+$importResult = null;
+if ($authed && isset($_POST['action']) && $_POST['action'] === 'import_csv') {
+    if (empty($_FILES['csv_file']['tmp_name'])) {
+        $importResult = ['ok' => false, 'msg' => '未收到檔案，請重試'];
+    } else {
+        $tmp = $_FILES['csv_file']['tmp_name'];
+        $rows = [];
+        $errors = [];
+        $lineNo = 0;
+        if (($fh = fopen($tmp, 'r')) !== false) {
+            // 跳過 BOM
+            $bom = fread($fh, 3);
+            if ($bom !== "\xEF\xBB\xBF") rewind($fh);
+            while (($cols = fgetcsv($fh)) !== false) {
+                $lineNo++;
+                if ($lineNo === 1 && preg_match('/^\s*(員工編號|id|employee)/i', $cols[0] ?? '')) continue; // 跳過標題列
+                if (count($cols) < 4) { $errors[] = "第 {$lineNo} 行欄位不足（需要：員工編號,部門,姓名,生日八碼,[Email]）"; continue; }
+                [$empId, $units, $name, $birth] = array_map('trim', array_slice($cols, 0, 4));
+                $email = trim($cols[4] ?? '');
+                $empId = strtoupper($empId);
+                if (!preg_match('/^[A-Z0-9]+$/', $empId)) { $errors[] = "第 {$lineNo} 行員工編號格式錯誤：{$empId}"; continue; }
+                if (!preg_match('/^\d{8}$/', $birth))       { $errors[] = "第 {$lineNo} 行生日格式錯誤（需 8 碼數字）：{$birth}"; continue; }
+                $rows[$empId] = ['UNITS' => $units, 'NAME' => $name, 'BIRTH' => $birth, 'EMAIL' => $email];
+            }
+            fclose($fh);
+        }
+        if (empty($rows) && empty($errors)) {
+            $importResult = ['ok' => false, 'msg' => 'CSV 檔案為空或格式不符'];
+        } elseif (!empty($errors)) {
+            $importResult = ['ok' => false, 'msg' => implode('<br>', array_map('htmlspecialchars', $errors))];
+        } else {
+            $dest = __DIR__ . '/user.json';
+            $written = file_put_contents($dest, json_encode($rows, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT));
+            if ($written === false) {
+                $importResult = ['ok' => false, 'msg' => '無法寫入 user.json，請確認檔案權限'];
+            } else {
+                $users = $rows;
+                $importResult = ['ok' => true, 'count' => count($rows)];
+            }
+        }
+    }
+}
+
 // 執行建立所有資料夾
 $createResults = [];
 if ($authed && isset($_POST['action']) && $_POST['action'] === 'create_all') {
@@ -322,6 +366,53 @@ if ($authed) {
                         <button class="btn btn-primary">
                             <i class="bi bi-cloud-download me-1"></i> 立即更新考生資料
                         </button>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <!-- ①-b 匯入 CSV 考生名單 -->
+        <div class="accordion-item">
+            <h2 class="accordion-header">
+                <button class="accordion-button collapsed" type="button"
+                        data-bs-toggle="collapse" data-bs-target="#acc-import-csv" aria-expanded="false">
+                    <i class="bi bi-filetype-csv me-2"></i>匯入 CSV 考生名單
+                    <span class="ms-3 text-muted small fw-normal">上傳 CSV 直接覆蓋 user.json</span>
+                </button>
+            </h2>
+            <div id="acc-import-csv" class="accordion-collapse collapse<?= $importResult ? ' show' : '' ?>">
+                <div class="accordion-body">
+                    <?php if ($importResult): ?>
+                        <?php if ($importResult['ok']): ?>
+                            <div class="alert alert-success py-2 mb-3">
+                                <i class="bi bi-check-circle-fill me-1"></i>
+                                匯入成功，共 <?= $importResult['count'] ?> 筆考生資料已寫入 user.json
+                            </div>
+                        <?php else: ?>
+                            <div class="alert alert-danger py-2 mb-3">
+                                <i class="bi bi-x-circle-fill me-1"></i>
+                                <?= $importResult['msg'] ?>
+                            </div>
+                        <?php endif; ?>
+                    <?php endif; ?>
+                    <p class="text-muted small mb-2">
+                        CSV 格式（UTF-8 或 UTF-8 BOM）：<code>員工編號,部門,姓名,生日八碼,Email</code><br>
+                        第一列若為標題列將自動跳過。生日格式為西元年八碼，例如 <code>19900115</code>。
+                    </p>
+                    <div class="alert alert-light border py-2 mb-3 small">
+                        <strong>範例：</strong><br>
+                        <code>A0001,SA,王小明,19900115,ming@example.com</code><br>
+                        <code>B0023,HR,李美玲,19851220,li@example.com</code>
+                    </div>
+                    <form method="POST" enctype="multipart/form-data"
+                          onsubmit="return confirm('確定要上傳 CSV 並覆蓋 user.json？');">
+                        <input type="hidden" name="action" value="import_csv">
+                        <div class="d-flex align-items-center gap-2 flex-wrap">
+                            <input type="file" name="csv_file" class="form-control" accept=".csv" style="max-width:320px;" required>
+                            <button class="btn btn-primary">
+                                <i class="bi bi-upload me-1"></i>匯入並覆蓋 user.json
+                            </button>
+                        </div>
                     </form>
                 </div>
             </div>

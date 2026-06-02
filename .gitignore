@@ -3,7 +3,9 @@ config.json
 user.json
 
 # 考生作答檔案（含個人資料，勿上傳）
-answers/
+answers/*
+!answers/.htaccess
+!answers/.gitkeep
 
 # 系統暫存
 *.log
